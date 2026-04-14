@@ -1,0 +1,107 @@
+name: ai-tv-studio
+
+# ─────────────────────────────────────────────────────────────────────────────
+# AI TV Studio — Docker Compose
+#
+# Services:
+#   backend   FastAPI (Python) — port 8020, hot-reload via uvicorn --reload
+#   frontend  Next.js (React)  — port 3010, hot-reload via Next.js dev mode
+#   worker    Background job processor (Playwright video automation)
+#
+# Hot-reload: both backend and frontend mount sources as volumes.
+#
+# Usage:
+#   docker compose up --build          # first run
+#   docker compose up                  # subsequent runs
+#   docker compose down                # stop
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── Backend (FastAPI) ────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: tvs_backend
+    restart: unless-stopped
+    ports:
+      - "${BACKEND_PORT:-8020}:8000"
+    volumes:
+      - ./backend:/app
+      - media_data:/app/media
+    environment:
+      - PYTHONDONTWRITEBYTECODE=1
+      - PYTHONUNBUFFERED=1
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - LLM_PROVIDER=${LLM_PROVIDER:-claude}
+      - LM_STUDIO_BASE_URL=${LM_STUDIO_BASE_URL:-http://host.docker.internal:1234/v1}
+      - LM_STUDIO_MODEL=${LM_STUDIO_MODEL:-}
+      - CLAUDE_MODEL=${CLAUDE_MODEL:-claude-sonnet-4-6}
+      - DATABASE_URL=${DATABASE_URL:-sqlite:////app/ai_tv_studio.db}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+    networks:
+      - tvs_net
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # ── Worker (video browser automation) ───────────────────────────────────
+  worker:
+    build:
+      context: ./worker
+      dockerfile: Dockerfile
+    container_name: tvs_worker
+    restart: unless-stopped
+    volumes:
+      - ./worker:/app
+      - media_data:/app/media
+    environment:
+      - PYTHONDONTWRITEBYTECODE=1
+      - PYTHONUNBUFFERED=1
+      - BACKEND_URL=http://backend:8000
+      - VIDEO_SERVICE=${VIDEO_SERVICE:-kling}
+      - VIDEO_SERVICE_EMAIL=${VIDEO_SERVICE_EMAIL}
+      - VIDEO_SERVICE_PASSWORD=${VIDEO_SERVICE_PASSWORD}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - tvs_net
+
+  # ── Frontend (Next.js) ───────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: tvs_frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-3010}:3000"
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:${BACKEND_PORT:-8020}
+      - NODE_ENV=development
+    depends_on:
+      - backend
+    networks:
+      - tvs_net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+networks:
+  tvs_net:
+    driver: bridge
+
+volumes:
+  media_data:

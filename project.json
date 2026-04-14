@@ -1,0 +1,12 @@
+{
+  "id": "ai-tv-studio",
+  "name": "AI TV Studio",
+  "description": "Automated TV show generator: LLM creates story structure (show → seasons → episodes → 10-second scenes), generates video prompts, uses browser automation for free video generation, and assembles episodes with ffmpeg.",
+  "created": "2026-04-14T00:00:00Z",
+  "tags": ["ai", "video-generation", "llm", "fastapi", "nextjs", "playwright", "ffmpeg"],
+  "git": { "remote": "https://github.com/dream-ai-corp/ai-tv-studio" },
+  "services": [
+    { "name": "backend", "port": 8020, "url": "http://100.72.163.105:8020" },
+    { "name": "frontend", "port": 3010, "url": "http://100.72.163.105:3010" }
+  ]
+}
