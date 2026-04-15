@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { api, type Show, type ShowCreate, type Genre } from "@/lib/api";
 import Link from "next/link";
 
@@ -11,6 +11,13 @@ const GENRES: Genre[] = [
 
 const genreLabel = (g: Genre) =>
   g.replace("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+const GENERATION_STATUS_CONFIG: Record<string, { label: string; className: string }> = {
+  pending: { label: "Pending", className: "text-gray-500 bg-gray-800" },
+  generating: { label: "Generating story...", className: "text-blue-300 bg-blue-900/40 animate-pulse" },
+  done: { label: "Ready", className: "text-green-400 bg-green-900/30" },
+  error: { label: "Generation failed", className: "text-red-400 bg-red-900/30" },
+};
 
 export default function ShowsPage() {
   const [shows, setShows] = useState<Show[]>([]);
@@ -25,16 +32,35 @@ export default function ShowsPage() {
     scenes_per_episode: 6,
   });
 
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
   const fetchShows = async () => {
     try {
       const data = await api.shows.list();
       setShows(data);
+      // Poll every 3s while any show is still generating
+      const anyGenerating = data.some((s) => s.generation_status === "generating");
+      if (anyGenerating && !pollRef.current) {
+        pollRef.current = setInterval(async () => {
+          const refreshed = await api.shows.list();
+          setShows(refreshed);
+          if (!refreshed.some((s) => s.generation_status === "generating")) {
+            clearInterval(pollRef.current!);
+            pollRef.current = null;
+          }
+        }, 3000);
+      }
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => { fetchShows(); }, []);
+  useEffect(() => {
+    fetchShows();
+    return () => {
+      if (pollRef.current) clearInterval(pollRef.current);
+    };
+  }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -140,34 +166,41 @@ export default function ShowsPage() {
         <p className="text-gray-500 text-center py-12">No shows yet. Create your first one above.</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {shows.map((show) => (
-            <div key={show.id} className="bg-[#1a1a24] border border-[#2a2a38] rounded-xl p-5 flex flex-col gap-3">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h3 className="font-semibold text-white">{show.title}</h3>
-                  <span className="text-xs text-purple-400 uppercase tracking-wide">{genreLabel(show.genre)}</span>
+          {shows.map((show) => {
+            const genStatus = GENERATION_STATUS_CONFIG[show.generation_status] ?? GENERATION_STATUS_CONFIG.pending;
+            return (
+              <div key={show.id} className="bg-[#1a1a24] border border-[#2a2a38] rounded-xl p-5 flex flex-col gap-3">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h3 className="font-semibold text-white">{show.title}</h3>
+                    <span className="text-xs text-purple-400 uppercase tracking-wide">{genreLabel(show.genre)}</span>
+                  </div>
+                  <button
+                    onClick={() => handleDelete(show.id)}
+                    className="text-gray-600 hover:text-red-400 transition-colors text-xs"
+                  >
+                    Delete
+                  </button>
                 </div>
-                <button
-                  onClick={() => handleDelete(show.id)}
-                  className="text-gray-600 hover:text-red-400 transition-colors text-xs"
+                <p className="text-sm text-gray-400 line-clamp-3">{show.description}</p>
+                <div className="text-xs text-gray-500 flex gap-3">
+                  <span>{show.target_seasons}S</span>
+                  <span>{show.episodes_per_season}EP</span>
+                  <span>{show.scenes_per_episode} scenes/ep</span>
+                </div>
+                {/* Generation status badge */}
+                <span className={`text-xs px-2 py-1 rounded-full self-start font-medium ${genStatus.className}`}>
+                  {genStatus.label}
+                </span>
+                <Link
+                  href={`/shows/${show.id}`}
+                  className="text-sm text-purple-400 hover:text-purple-300 mt-auto transition-colors"
                 >
-                  Delete
-                </button>
+                  View episodes →
+                </Link>
               </div>
-              <p className="text-sm text-gray-400 line-clamp-3">{show.description}</p>
-              <div className="text-xs text-gray-500 flex gap-3">
-                <span>{show.target_seasons}S</span>
-                <span>{show.episodes_per_season}EP</span>
-                <span>{show.scenes_per_episode} scenes/ep</span>
-              </div>
-              <Link
-                href={`/shows/${show.id}`}
-                className="text-sm text-purple-400 hover:text-purple-300 mt-auto transition-colors"
-              >
-                View episodes →
-              </Link>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

@@ -23,6 +23,8 @@ export type JobStatus =
   | "queued_video" | "generating_video" | "downloading"
   | "compiling" | "done" | "error";
 
+export type GenerationStatus = "pending" | "generating" | "done" | "error";
+
 export interface Show {
   id: number;
   title: string;
@@ -32,6 +34,7 @@ export interface Show {
   episodes_per_season: number;
   scenes_per_episode: number;
   created_at: string;
+  generation_status: GenerationStatus;
 }
 
 export interface ShowCreate {
@@ -107,6 +110,11 @@ export const api = {
   scenes: {
     listByEpisode: (episodeId: number) => request<Scene[]>(`/scenes/episode/${episodeId}`),
     queueVideo: (id: number) => request<Scene>(`/scenes/${id}/queue-video`, { method: "POST" }),
+    updatePrompt: (id: number, video_prompt: string) =>
+      request<Scene>(`/scenes/${id}/prompt`, {
+        method: "PUT",
+        body: JSON.stringify({ video_prompt }),
+      }),
   },
   jobs: {
     list: () => request<VideoJob[]>("/jobs/"),

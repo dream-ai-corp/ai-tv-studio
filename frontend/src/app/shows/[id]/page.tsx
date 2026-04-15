@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
 import { api, type Show, type Season, type Episode } from "@/lib/api";
 
@@ -25,6 +25,7 @@ export default function ShowDetailPage() {
   const [episodesBySeason, setEpisodesBySeason] = useState<Record<number, Episode[]>>({});
   const [loading, setLoading] = useState(true);
   const [expandedSeason, setExpandedSeason] = useState<number | null>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -36,11 +37,32 @@ export default function ShowDetailPage() {
         ]);
         setShow(showData);
         setSeasons(seasonsData);
+
+        // Poll every 3s while story generation is still in progress
+        const isGenerating = showData.generation_status === "generating";
+        if (isGenerating && !pollRef.current) {
+          pollRef.current = setInterval(async () => {
+            const [freshShow, freshSeasons] = await Promise.all([
+              api.shows.get(showId),
+              fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8020"}/seasons/show/${showId}`)
+                .then(r => r.json()) as Promise<Season[]>,
+            ]);
+            setShow(freshShow);
+            setSeasons(freshSeasons);
+            if (freshShow.generation_status !== "generating") {
+              clearInterval(pollRef.current!);
+              pollRef.current = null;
+            }
+          }, 3000);
+        }
       } finally {
         setLoading(false);
       }
     };
     load();
+    return () => {
+      if (pollRef.current) clearInterval(pollRef.current);
+    };
   }, [showId]);
 
   const loadEpisodes = async (seasonId: number) => {
@@ -76,8 +98,23 @@ export default function ShowDetailPage() {
 
       {seasons.length === 0 ? (
         <div className="text-center py-16 text-gray-500">
-          <p>Story is being generated...</p>
-          <p className="text-sm mt-2">Seasons will appear here once the LLM finishes writing your show.</p>
+          {show.generation_status === "generating" ? (
+            <>
+              <div className="inline-block w-6 h-6 border-2 border-blue-400 border-t-transparent rounded-full animate-spin mb-3" />
+              <p className="text-blue-300 font-medium">Generating story...</p>
+              <p className="text-sm mt-2">The AI is writing your show. Seasons will appear here automatically.</p>
+            </>
+          ) : show.generation_status === "error" ? (
+            <>
+              <p className="text-red-400 font-medium">Story generation failed</p>
+              <p className="text-sm mt-2">An error occurred while generating the story. Try deleting and recreating the show.</p>
+            </>
+          ) : (
+            <>
+              <p>No seasons yet</p>
+              <p className="text-sm mt-2">Seasons will appear here once story generation completes.</p>
+            </>
+          )}
         </div>
       ) : (
         <div className="space-y-4">

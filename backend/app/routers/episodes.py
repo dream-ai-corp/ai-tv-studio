@@ -3,18 +3,25 @@ Episodes router.
 
 GET  /episodes/season/{season_id}   → list episodes for a season
 GET  /episodes/{id}                 → episode detail with scenes
+POST /episodes/{id}/queue-all       → queue all scenes with prompts for video generation
 POST /episodes/{id}/compile         → compile all downloaded clips into episode file
 """
 import logging
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from app.config import settings
 from app.database import get_session
-from app.models import Episode, EpisodeRead, JobStatus, Scene, Season
+from app.models import Episode, EpisodeRead, JobStatus, Scene, Season, VideoJob
 from app.services.video_compiler import VideoCompiler
+
+
+class QueueAllResult(BaseModel):
+    queued: int
+    skipped: int
 
 router = APIRouter(prefix="/episodes", tags=["episodes"])
 logger = logging.getLogger(__name__)
@@ -34,6 +41,43 @@ def get_episode(episode_id: int, session: Session = Depends(get_session)):
     if not ep:
         raise HTTPException(status_code=404, detail="Episode not found")
     return ep
+
+
+@router.post("/{episode_id}/queue-all", response_model=QueueAllResult)
+def queue_all_scenes(episode_id: int, session: Session = Depends(get_session)):
+    """Queue all scenes with video prompts for video generation. Skips already-queued scenes."""
+    ep = session.get(Episode, episode_id)
+    if not ep:
+        raise HTTPException(status_code=404, detail="Episode not found")
+
+    scenes = session.exec(
+        select(Scene).where(Scene.episode_id == episode_id).order_by(Scene.number)
+    ).all()
+
+    queued = 0
+    skipped = 0
+
+    for scene in scenes:
+        if not scene.video_prompt:
+            skipped += 1
+            continue
+
+        existing = session.exec(
+            select(VideoJob).where(VideoJob.scene_id == scene.id)
+        ).first()
+
+        if existing and existing.status not in (JobStatus.done, JobStatus.error):
+            skipped += 1
+            continue
+
+        job = VideoJob(scene_id=scene.id, status=JobStatus.pending)
+        session.add(job)
+        scene.status = JobStatus.queued_video
+        session.add(scene)
+        queued += 1
+
+    session.commit()
+    return QueueAllResult(queued=queued, skipped=skipped)
 
 
 @router.post("/{episode_id}/compile", response_model=EpisodeRead)

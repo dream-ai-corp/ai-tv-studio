@@ -14,12 +14,10 @@ from sqlmodel import Session, select
 from app.database import get_session
 from app.models import (
     Episode,
-    EpisodeBase,
+    GenerationStatus,
     JobStatus,
     Scene,
-    SceneBase,
     Season,
-    SeasonBase,
     Show,
     ShowCreate,
     ShowRead,
@@ -36,7 +34,7 @@ async def create_show(
     background_tasks: BackgroundTasks,
     session: Session = Depends(get_session),
 ):
-    show = Show(**payload.model_dump())
+    show = Show(**payload.model_dump(), generation_status=GenerationStatus.generating)
     session.add(show)
     session.commit()
     session.refresh(show)
@@ -93,6 +91,9 @@ async def _generate_story(show_id: int) -> None:
             )
         except Exception as exc:
             logger.exception("Story generation failed for show %s: %s", show_id, exc)
+            show.generation_status = GenerationStatus.error
+            session.add(show)
+            session.commit()
             return
 
         # Persist seasons / episodes / scenes
@@ -126,5 +127,7 @@ async def _generate_story(show_id: int) -> None:
                     )
                     session.add(scene)
 
+        show.generation_status = GenerationStatus.done
+        session.add(show)
         session.commit()
         logger.info("Story generation complete for show %s — %d seasons created", show_id, len(outline.seasons))

@@ -37,6 +37,13 @@ class Genre(str, Enum):
     documentary = "documentary"
 
 
+class GenerationStatus(str, Enum):
+    pending = "pending"
+    generating = "generating"
+    done = "done"
+    error = "error"
+
+
 # ── Show ───────────────────────────────────────────────────────────────────
 
 
@@ -52,6 +59,7 @@ class ShowBase(SQLModel):
 class Show(ShowBase, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     created_at: datetime = Field(default_factory=datetime.utcnow)
+    generation_status: GenerationStatus = Field(default=GenerationStatus.pending)
 
     seasons: list["Season"] = Relationship(back_populates="show")
 
@@ -63,6 +71,7 @@ class ShowCreate(ShowBase):
 class ShowRead(ShowBase):
     id: int
     created_at: datetime
+    generation_status: GenerationStatus
 
 
 # ── Season ─────────────────────────────────────────────────────────────────
