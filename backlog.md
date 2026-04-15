@@ -16,7 +16,8 @@
 
 ## Sprint 2 — Polish & Reliability
 - [ ] Add episode page showing scenes with status + video preview
-- [ ] Pika AI adapter (third video service option)
+- [x] Grok (xAI / X.com) browser automation adapter (feat/grok-adapter)
+- [ ] Pika AI adapter (fourth video service option)
 - [ ] Auto-queue all scenes in an episode after story generation completes
 - [ ] Show generation progress in UI (WebSocket or polling)
 - [ ] Retry logic in worker (exponential backoff on transient failures)

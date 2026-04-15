@@ -3,6 +3,7 @@
   "name": "AI TV Studio",
   "description": "Automated TV show generator: LLM creates story structure (show → seasons → episodes → 10-second scenes), generates video prompts, uses browser automation for free video generation, and assembles episodes with ffmpeg.",
   "created": "2026-04-14T00:00:00Z",
+  "status": "active",
   "tags": ["ai", "video-generation", "llm", "fastapi", "nextjs", "playwright", "ffmpeg"],
   "git": { "remote": "https://github.com/dream-ai-corp/ai-tv-studio" },
   "services": [
