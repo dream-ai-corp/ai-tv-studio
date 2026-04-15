@@ -1,6 +1,5 @@
 """Unit tests for StoryGenerator (no LLM calls — parser logic only)."""
 import json
-import pytest
 
 from app.services.story_generator import StoryGenerator, ShowOutline, SeasonOutline, EpisodeOutline
 

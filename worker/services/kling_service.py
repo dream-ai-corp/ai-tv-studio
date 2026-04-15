@@ -10,9 +10,7 @@ Flow:
   3. poll_status()   → check if video is ready
   4. download()      → fetch mp4 to local disk
 """
-import asyncio
 import logging
-import os
 from pathlib import Path
 
 import httpx

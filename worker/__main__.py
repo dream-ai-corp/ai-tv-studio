@@ -7,7 +7,6 @@ and reports success/failure back to the backend.
 """
 import asyncio
 import logging
-import os
 from pathlib import Path
 
 import httpx
