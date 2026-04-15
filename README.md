@@ -63,9 +63,13 @@ Set `VIDEO_SERVICE` in `.env`:
 
 - `kling` (default) — Kling AI (klingai.com free tier)
 - `luma` — Luma Dream Machine (lumalabs.ai free tier)
+- `grok` — Grok on X (x.com/i/grok via xAI; requires X Premium account for video generation)
 
-Both use Playwright browser automation — **no API key or paid plan required**.
+All use Playwright browser automation — **no API key or paid plan required**.
 Provide your account credentials in `VIDEO_SERVICE_EMAIL` / `VIDEO_SERVICE_PASSWORD`.
+
+> **Note for Grok**: Video generation requires an X Premium subscription. The adapter will
+> raise a `RuntimeError` with a clear message if a paywall is detected.
 
 ## Project structure
 
